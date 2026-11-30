@@ -3155,7 +3155,7 @@ function applicaRuolo(){
 /* ============ foglio Google ============ */
 function statoSync(msg){
   const el = document.getElementById("d-sync");
-  if (msg){ el.textContent = msg + (sync.url && /serie (allineate|scaricate)/.test(msg) ? " · poi ogni 3 minuti" : ""); return; }
+  if (msg){ el.textContent = msg + (sync.url && /serie (allineate|scaricate)/.test(msg) ? " · poi ogni " + minutiSync() + " minuti" : ""); return; }
   el.textContent = !sync.url
     ? "Non collegato. Incolla qui sotto l'indirizzo dell'app web e la parola d'ordine dello script."
     : (sync.ultimo
@@ -3163,7 +3163,7 @@ function statoSync(msg){
             : sync.sola ? "Solo consultazione. Ultimo aggiornamento: " : "Ultima sincronizzazione: ") +
           new Date(sync.ultimo).toLocaleString("it-IT")
         : "Collegato, mai sincronizzato.");
-  if (sync.url) el.textContent += " Si aggiorna da sola ogni 3 minuti.";
+  if (sync.url) el.textContent += sync.sola ? " Scarica tutto da sola ogni 5 minuti." : " Si aggiorna da sola ogni 3 minuti.";
 }
 
 // piano e giornate arrivati dal foglio, più recenti dei miei: li prendo.
@@ -3198,7 +3198,7 @@ async function sincronizza(silenzioso, auto){
       method: "POST", redirect: "follow",
       headers: {"Content-Type": "text/plain;charset=utf-8"},
       body: sync.sola
-        ? JSON.stringify({token: sync.token, sola: true, configTs: pref.pianoTs || 0})
+        ? JSON.stringify({token: sync.token, sola: true, configTs: 0})
         : JSON.stringify({token: sync.token, serie, eliminati,
             config: {ts: pref.pianoTs || 0, piano: piano, giorni: giorni, voci: pref.voci || {},
                      ritmi: pref.ritmi || {}, slot: pref.slot || {}, schede: schede, esercizi: pref.esercizi || {}}})
@@ -3212,7 +3212,7 @@ async function sincronizza(silenzioso, auto){
     const unite = unisciDopoVolo(foto, d.serie || [], d.eliminati || []);    // quello che ho fatto mentre il foglio rispondeva resta
     serie = unite.serie;
     eliminati = unite.eliminati;
-    if (d.config && (d.config.ts || 0) > (pref.pianoTs || 0)) adottaConfig(d.config);
+    if (d.config && (sync.sola || (d.config.ts || 0) > (pref.pianoTs || 0))) adottaConfig(d.config);
     // un dispositivo dei collaboratori non tiene le note del titolare, nemmeno se le aveva da prima
     if (sync.ruolo === "collab"){ schede = soloPubbliche(schede); salvaSchede(); }
     sync.ultimo = new Date().toISOString();
@@ -3224,7 +3224,7 @@ async function sincronizza(silenzioso, auto){
               new Date(sync.ultimo).toLocaleString("it-IT"));
   } catch(err){
     statoSync(auto
-      ? "Sincronizzazione automatica non riuscita (" + err.message + "). Riprovo fra 3 minuti."
+      ? "Sincronizzazione automatica non riuscita (" + err.message + "). Riprovo fra " + minutiSync() + " minuti."
       : "Non ha funzionato: " + err.message +
         ". Controlla indirizzo e parola d'ordine, e che l'app web sia distribuita per chiunque abbia il link.");
   } finally {
@@ -3712,10 +3712,15 @@ function disegnaStagione(){
 }
 
 /* ============ sincronizzazione automatica ============
-   Con il foglio collegato l'app si allinea da sola ogni 3 minuti, e quando si torna sulla pagina dopo un po'.
+   Con il foglio collegato l'app si allinea da sola ogni 3 minuti (ogni 5 in sola lettura, scaricando tutto),
+   e quando si torna sulla pagina dopo un po'.
    Non parte se la pagina è in secondo piano o il telefono è offline. Se stai scrivendo in un campo la pagina non viene
    ridisegnata finché non finisci, e quello che scrivi o cancelli mentre il foglio risponde non si perde. */
 const SYNC_OGNI = 3 * 60 * 1000;
+// in sola lettura (telefono, collaboratori) ogni 5 minuti si scarica tutto: serie e configurazione intera
+const SYNC_OGNI_SOLA = 5 * 60 * 1000;
+const syncOgni = () => sync.sola ? SYNC_OGNI_SOLA : SYNC_OGNI;
+const minutiSync = () => Math.round(syncOgni() / 60000);
 let syncInCorso = false, syncUltimo = 0, syncDaDisegnare = false, syncTimer = null;
 
 // c'è un cursore in un campo di testo? Ridisegnare ora lo farebbe sparire
@@ -3769,9 +3774,10 @@ async function sincronizzaAuto(){
 
 function avviaSyncAuto(){
   if (syncTimer) return;
-  syncTimer = setInterval(sincronizzaAuto, SYNC_OGNI);
+  // un controllo ogni 20 secondi: così l'intervallo segue la modalità (3 o 5 minuti) anche se cambia
+  syncTimer = setInterval(() => { if (Date.now() - syncUltimo >= syncOgni()) sincronizzaAuto(); }, 20000);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && Date.now() - syncUltimo >= SYNC_OGNI) sincronizzaAuto();
+    if (!document.hidden && Date.now() - syncUltimo >= syncOgni()) sincronizzaAuto();
   });
   window.addEventListener("online", () => { if (Date.now() - syncUltimo >= 30000) sincronizzaAuto(); });
   // finito di scrivere: se nel frattempo sono arrivati dati nuovi, ora si vedono
