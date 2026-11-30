@@ -3742,6 +3742,12 @@ function unisciDopoVolo(foto, nuoveSerie, nuoveElim){
     }
   });
   eliminati.forEach(e => { if (!foto.el.has(e.id)){ tomb.set(e.id, e); resp.delete(e.id); } });   // tolta mentre aspettavo
+  // stessa serie, stessa versione: se il foglio non conosce un campo (uno script vecchio perde gli esercizi), resta quello di qui
+  const qui = new Map(serie.map(s => [s.id, s]));
+  resp.forEach((r, id) => {
+    const s = qui.get(id);
+    if (s && s !== r && (s.ts || 0) === (r.ts || 0) && s.e && s.e.length && !(r.e && r.e.length)) resp.set(id, Object.assign({}, r, {e: s.e.slice()}));
+  });
   return {serie: Array.from(resp.values()), eliminati: Array.from(tomb.values())};
 }
 // un'impronta di quello che si vede: se non cambia, non c'è niente da ridisegnare
