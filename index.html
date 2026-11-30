@@ -85,7 +85,7 @@ main{padding:4px 14px 24px; max-width:1180px; margin:0 auto}
 .primario[disabled]{opacity:.35}
 .secondario{padding:12px 15px; border-radius:var(--r-m); border:1px solid var(--bordo); background:transparent;
   color:var(--piastrella); font-family:var(--f-num); font-size:17px; font-weight:600}
-.secondario:hover{background:var(--acqua-alta)}
+@media (hover:hover){.secondario:hover{background:var(--acqua-alta)}}
 .pericolo{border-color:#6D3A40; color:#F0B5B1}
 .azioni{display:flex; gap:8px; margin-top:12px; flex-wrap:wrap}
 label.campo{display:flex; flex-direction:column; gap:5px; font-size:13px; color:var(--nebbia); flex:1; min-width:120px}
@@ -100,7 +100,7 @@ textarea{min-height:150px; line-height:1.6; resize:vertical; font-family:var(--f
 .frecce{display:flex; gap:6px; flex:none; align-items:center}
 .frecce button{width:40px; height:40px; border-radius:var(--r-s); border:1px solid var(--bordo);
   background:transparent; color:var(--piastrella); font-family:var(--f-num); font-size:22px; line-height:1}
-.frecce button:hover{background:var(--acqua-alta)}
+@media (hover:hover){.frecce button:hover{background:var(--acqua-alta)}}
 .frecce #copia{width:auto; padding:0 13px; font-size:16px; font-weight:600}
 .frecce #copia.fatto{background:var(--piastrella); color:var(--fondale); border-color:var(--piastrella)}
 
@@ -141,7 +141,7 @@ textarea{min-height:150px; line-height:1.6; resize:vertical; font-family:var(--f
 .testa-seduta{margin-bottom:14px}
 .testa-seduta .torna{margin-bottom:10px}
 .strumenti{display:flex; gap:8px; align-items:center; margin-top:10px}
-.strumenti input[type=date]{flex:1; min-width:0; padding:8px 10px; font-size:15px; height:40px}
+.strumenti input[type=date]{flex:1 1 132px; min-width:132px; padding:8px 10px; font-size:16px; height:40px}
 #titolo-seduta{display:flex; flex-direction:column}
 #titolo-seduta .tg{font-size:13px; color:var(--nebbia); font-family:var(--f-testo); font-weight:400}
 #titolo-seduta .td{font-family:var(--f-num); font-size:32px; font-weight:700; line-height:1.05}
@@ -199,7 +199,7 @@ textarea{min-height:150px; line-height:1.6; resize:vertical; font-family:var(--f
 .serie .mt{font-family:var(--f-num); font-weight:700; font-size:18px; text-align:right; min-width:52px}
 .comandi{display:flex; gap:2px; flex:none}
 .icona{background:transparent; border:none; color:var(--nebbia); width:34px; height:34px; border-radius:var(--r-s); font-size:17px; line-height:1}
-.icona:hover{color:var(--piastrella); background:var(--acqua-alta)}
+@media (hover:hover){.icona:hover{color:var(--piastrella); background:var(--acqua-alta)}}
 .icona[disabled]{opacity:.2; pointer-events:none}
 .nota-serie{white-space:pre-wrap; overflow-wrap:anywhere}
 .lettura-testo{margin-top:14px; border-top:1px solid rgba(255,255,255,.06); padding-top:4px}
@@ -242,7 +242,7 @@ textarea{min-height:150px; line-height:1.6; resize:vertical; font-family:var(--f
 
 .giorni{display:grid; grid-template-columns:repeat(7,1fr); gap:6px; align-items:end; height:168px}
 .giorno{display:flex; flex-direction:column; justify-content:flex-end; gap:6px; height:100%; cursor:pointer; border-radius:var(--r-s); padding:4px 2px}
-.giorno:hover{background:var(--acqua-alta)}
+@media (hover:hover){.giorno:hover{background:var(--acqua-alta)}}
 .pila{display:flex; flex-direction:column-reverse; border-radius:5px; overflow:hidden; min-height:3px; background:var(--linea)}
 .giorno small{text-align:center; color:var(--nebbia); font-size:12px; line-height:1.25}
 .giorno small b{display:block; font-family:var(--f-num); font-size:15px; font-weight:700; color:var(--piastrella)}
@@ -347,7 +347,7 @@ details.incolla textarea{margin-top:8px}
 .g-traguardi{display:grid; gap:8px}
 .g-tr{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:14px; align-items:center; width:100%; text-align:left; padding:13px 16px 13px 14px;
   border-radius:var(--r-l); background:var(--acqua); border:1px solid var(--bordo); border-left:4px solid var(--nebbia); color:inherit}
-.g-tr:hover{background:var(--acqua-alta)}
+@media (hover:hover){.g-tr:hover{background:var(--acqua-alta)}}
 .g-tr.t-obiettivo{border-left-color:var(--ob)} .g-tr.t-test{border-left-color:var(--prova)}
 .g-tr.t-gara.cat-A{border-left-color:var(--cat-a)} .g-tr.t-gara.cat-B{border-left-color:var(--cat-b)}
 .g-tr-testo{display:flex; flex-direction:column; min-width:0}
@@ -365,7 +365,7 @@ details.incolla textarea{margin-top:8px}
 .g-ev{display:grid; grid-template-columns:32px minmax(0,1fr) auto; gap:12px; align-items:start; padding:11px 0;
   border-top:1px solid rgba(255,255,255,.06); cursor:pointer}
 .g-ev:first-child{border-top:none; padding-top:2px}
-.g-ev:hover .g-ev-corpo b{color:#FFFFFF}
+@media (hover:hover){.g-ev:hover .g-ev-corpo b{color:#FFFFFF}}
 .g-badge{margin-top:1px; width:30px; height:30px; border-radius:9px; display:grid; place-items:center; background:var(--cat-c);
   color:var(--linea); font-family:var(--f-num); font-weight:700; font-size:17px; line-height:1}
 .g-badge.A{background:var(--cat-a); color:#FFFFFF} .g-badge.B{background:var(--cat-b)}
@@ -488,7 +488,7 @@ details.incolla textarea{margin-top:8px}
 /* PDF dei tre gruppi: sotto la data, a tutta larghezza; dove c'è posto (colonna larga) sta sulla stessa riga */
 .btn-pdf{height:40px; padding:0 14px; border-radius:var(--r-s); border:1px solid var(--bordo); background:transparent;
   color:var(--piastrella); font-family:var(--f-num); font-size:16px; font-weight:600; line-height:1}
-.btn-pdf:hover{background:var(--acqua-alta)}
+@media (hover:hover){.btn-pdf:hover{background:var(--acqua-alta)}}
 .btn-pdf.fatto{background:var(--piastrella); color:var(--fondale); border-color:var(--piastrella)}
 .strumenti{flex-wrap:wrap}
 .strumenti #pdf3{flex:1 1 100%}
@@ -732,7 +732,7 @@ body{font-size:16px}
 @keyframes es-lampo{0%{box-shadow:0 0 0 3px var(--sabbia)} 100%{box-shadow:0 0 0 0 transparent}}
 .eserc-link{background:none; border:none; padding:0; margin:0; font:inherit; font-style:italic; color:inherit; cursor:pointer;
   text-decoration:underline; text-decoration-color:var(--bordo); text-underline-offset:3px}
-.eserc-link:hover{text-decoration-color:var(--nebbia)}
+@media (hover:hover){.eserc-link:hover{text-decoration-color:var(--nebbia)}}
 @media (max-width:520px){
   .es-strumenti{width:100%} #es-cerca{flex:1; min-width:0}
   .es-proposta{flex-direction:column}
@@ -754,8 +754,75 @@ body{font-size:16px}
 .es-gest-aiuto{font-size:13px; color:var(--tenue); line-height:1.45}
 .es-elimina{align-self:flex-start; min-height:40px; padding:0 14px; border-radius:var(--r-m); border:1px solid var(--avviso-bordo, #6D3A40);
   background:none; color:var(--gap); font:inherit; font-size:14px; cursor:pointer}
-.es-elimina:hover{background:var(--evid-sfondo-2)}
+@media (hover:hover){.es-elimina:hover{background:var(--evid-sfondo-2)}}
 @media (pointer:coarse){ .es-elimina{min-height:44px} }
+
+/* ============ telefono: correzioni ============ */
+/* doppio tocco veloce (‹ › ripetuti) non deve zoomare la pagina */
+button, a, label, summary, select, input, textarea, .chip, [role=button]{touch-action:manipulation}
+input[type=date]{-webkit-appearance:none; appearance:none}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.75)}
+@media (pointer:coarse){
+  /* sotto i 16 px iOS ingrandisce la pagina quando si tocca il campo */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea, select{font-size:16px !important}
+  /* nomi degli esercizi nelle serie: area di tocco più alta senza spostare il testo */
+  .eserc-link{position:relative}
+  .eserc-link::after{content:""; position:absolute; left:-3px; right:-3px; top:-13px; bottom:-13px}
+  details.incolla summary{min-height:44px; display:flex; align-items:center; gap:6px}
+}
+/* tastiera aperta: via la barra in basso, che altrimenti sale sopra la tastiera e copre il campo */
+body.tastiera{--barra-nav:0px}
+body.tastiera nav{display:none}
+body.tastiera .top{position:relative}
+/* gruppi in alto su schermi stretti: la percentuale va sotto il nome invece di uscire */
+@media (max-width:374px){
+  .top{padding-left:10px; padding-right:10px}
+  .gruppi{gap:4px}
+  .gruppi button{flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:0; padding:6px 8px 11px}
+  .gruppi button b{font-size:16.5px; min-width:0; overflow:hidden; text-overflow:ellipsis}
+  .gruppi button small{font-size:13px}
+}
+/* barra in basso con sei voci: su 320 px «Dati» usciva dallo schermo */
+nav button{min-width:0; padding:0 1px}
+@media (max-width:374px){
+  nav button{font-size:12px; letter-spacing:-.1px}
+  nav button svg{width:22px; height:22px}
+}
+/* barra «Aggiungi serie»: su telefono l'anteprima va su una riga sua, intera, e i pulsanti sotto */
+@media (max-width:440px){
+  .barra-azione{flex-wrap:wrap; row-gap:6px; padding-top:18px; background:linear-gradient(rgba(25,28,31,0), var(--acqua) 14px)}
+  .barra-azione .anteprima{flex:1 1 100%; flex-direction:row; align-items:baseline; justify-content:space-between; gap:10px;
+    padding:0 2px; background:none; border:none; min-height:0}
+  .barra-azione .anteprima .testo{flex:1; min-width:0; font-size:15.5px}
+  .barra-azione .anteprima .metri{flex:none; font-size:18px}
+  .barra-azione .primario{flex:1; min-height:48px}
+  .barra-azione .secondario{min-height:48px}
+}
+/* riga della data: su schermi stretti la data va sopra, intera, e i pulsanti sotto */
+.strumenti .frecce{flex-wrap:wrap}
+/* scheda Esercizi: cerca e «+ Nuovo» uno sopra l'altro quando non ci stanno */
+@media (max-width:374px){
+  .es-strumenti{width:100%}
+  #es-cerca{flex:1 1 100%}
+  .es-strumenti > *{flex:1 1 auto}
+}
+/* finestra della nota sul telefono: in alto, così la tastiera non copre i pulsanti */
+@media (max-width:520px){
+  .finestra-nota{margin:calc(10px + env(safe-area-inset-top)) auto auto; max-height:calc(100dvh - 20px - env(safe-area-inset-top))}
+  .fn-azioni .primario{flex:1 1 auto; min-width:0}
+  .fn-azioni .secondario{flex:none; padding-left:12px; padding-right:12px}
+}
+/* telefono in orizzontale: poca altezza, la testata non resta attaccata e la barra in basso è più bassa */
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+  :root{--barra-nav:52px}
+  .top{position:relative}
+  nav button{flex-direction:row; gap:6px}
+  nav button svg{width:20px; height:20px}
+  .barra-azione{position:relative; bottom:auto}
+  .finestra-nota{margin:8px auto auto}
+  #fn-testo{min-height:84px}
+}
 </style>
 </head>
 <body>
@@ -2826,7 +2893,14 @@ function disegnaDati(){
 }
 
 function scarica(nome, testo, tipo){
-  const blob = new Blob([testo], {type: tipo});
+  const blob = testo instanceof Blob ? testo : new Blob([testo], {type: tipo});
+  const installata = window.navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  if (installata && matchMedia("(pointer:coarse)").matches && navigator.share && navigator.canShare){
+    try {
+      const f = new File([blob], nome, {type: tipo || blob.type});
+      if (navigator.canShare({files: [f]})){ navigator.share({files: [f], title: nome}).catch(() => {}); return; }
+    } catch (e) {}
+  }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = nome;
   document.body.appendChild(a); a.click();
@@ -3690,7 +3764,7 @@ function preparaFinestraNota(){
   d.innerHTML =
     '<form method="dialog" class="fn-corpo">' +
       '<div class="fn-testa"><h2 id="fn-titolo">Nota della serie</h2><span class="fn-serie" id="fn-serie"></span></div>' +
-      '<textarea id="fn-testo" rows="7" maxlength="' + NOTA_MAX + '" spellcheck="true" aria-label="Testo della nota"></textarea>' +
+      '<textarea id="fn-testo" rows="7" maxlength="' + NOTA_MAX + '" spellcheck="true" enterkeyhint="done" aria-label="Testo della nota"></textarea>' +
       '<div class="fn-piede"><small id="fn-aiuto">Invio per salvare · Esc per annullare</small><small class="fn-conta" id="fn-conta"></small></div>' +
       '<div class="fn-azioni">' +
         '<button type="button" class="secondario" id="fn-annulla">Annulla</button>' +
@@ -6187,6 +6261,28 @@ function pannelloGestione(nome){
   box.appendChild(via);
   return box;
 }
+
+
+/* ============ telefono: tastiera aperta ============
+   Con la tastiera aperta la barra in basso (e su Android anche la testata) mangiano metà dello spazio che resta:
+   finché la tastiera è aperta su un campo di testo, la barra sparisce. La tastiera si riconosce dallo schermo
+   visibile che si accorcia; dove il browser non lo dice basta il campo attivo. */
+(function(){
+  if (!matchMedia("(pointer:coarse)").matches) return;
+  const vv = window.visualViewport;
+  const scrive = el => !!el && !el.readOnly && !el.disabled &&
+    (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !/^(checkbox|radio|range|file|button|submit|date|color)$/i.test(el.type)) || el.isContentEditable);
+  let alto = vv ? vv.height : 0, t = null;
+  const aggiorna = () => {
+    if (vv && !scrive(document.activeElement)) alto = Math.max(alto, vv.height);
+    const aperta = scrive(document.activeElement) && (!vv || vv.height < alto - 120);
+    document.body.classList.toggle("tastiera", aperta);
+  };
+  document.addEventListener("focusin", () => { clearTimeout(t); t = setTimeout(aggiorna, vv ? 350 : 0); });
+  document.addEventListener("focusout", () => { clearTimeout(t); t = setTimeout(aggiorna, 120); });
+  if (vv) vv.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(aggiorna, 60); });
+  addEventListener("orientationchange", () => { alto = 0; setTimeout(() => { alto = vv ? vv.height : 0; aggiorna(); }, 400); });
+})();
 
 /* ============ navigazione e avvio ============ */
 function disegnaTutto(){
