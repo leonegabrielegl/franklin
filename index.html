@@ -848,6 +848,11 @@ b, strong{font-weight:600}
 .canc-giornata:active{background:rgba(226,71,92,.12); color:var(--sp)}
 .canc-giornata:focus-visible{outline:2px solid var(--sp); outline-offset:2px}
 @media (pointer:coarse){.canc-giornata{min-height:44px}}
+
+/* riga PDF + cancella settimana: su telefono va a capo invece di uscire */
+.stampa{flex-wrap:wrap}
+.stampa .btn-pdf{flex:1 1 auto; min-width:max-content; white-space:nowrap}
+.stampa .canc-giornata{flex:0 0 auto; white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1019,6 +1024,7 @@ def 1x200 mx en1 // social"></textarea>
           <div class="stampa">
             <button id="w-pdf" class="btn-pdf" title="Scarica la settimana in PDF">PDF settimana</button>
             <button id="w-pdf3" class="btn-pdf" title="Scarica la settimana di tutti e 3 i gruppi in un solo PDF">PDF 3 gruppi</button>
+            <button type="button" id="canc-settimana" class="canc-giornata" data-icona="cestino" hidden>Cancella settimana</button>
           </div>
         </div>
       </div>
@@ -3616,6 +3622,7 @@ function disegnaSettimana(){
   const g = pref.gruppo, d = dataSettimana();
   const w = settimanaDi(d, g);
   const lista = serieDi(g, w.i, w.f);
+  document.getElementById("canc-settimana").hidden = sync.sola || !daCancellareSett(g, w.i, w.f).length;
   const fatte = lista.filter(s => s.f !== 0), prog = lista.filter(s => s.f === 0);
   const mFatti = totale(fatte), mProg = totale(prog), target = w.t;
 
@@ -6634,6 +6641,29 @@ document.getElementById("canc-giornata").onclick = () => {
     (diverse.length ? ", comprese le sedute diverse di " + diverse.join(", ") : "");
   const testo = "Cancello tutta la giornata di " + dataLunga(d).toLowerCase() + " — " + chi + ": " +
     via.length + (via.length === 1 ? " serie, " : " serie, ") + fmt(totale(via)) + " m.\nNon si torna indietro.";
+  if (!confirm(testo)) return;
+  const ids = via.map(s => s.id);
+  butta(ids);
+  serie = serie.filter(s => ids.indexOf(s.id) < 0);
+  if (inModifica && ids.indexOf(inModifica) >= 0) chiudiModifica();
+  salvaSerie(); disegnaTutto();
+  if (sync.url && !sync.sola) sincronizza(true);
+};
+
+
+// la settimana intera del gruppo (sedute diverse comprese), dal lunedì alla domenica della settimana che sto guardando
+function daCancellareSett(g, i, f){
+  return serie.filter(s => s.d >= i && s.d <= f && (s.g === g || String(s.g).indexOf(g + "~") === 0));
+}
+document.getElementById("canc-settimana").onclick = () => {
+  const g = pref.gruppo, w = settimanaDi(dataSettimana(), g), via = daCancellareSett(g, w.i, w.f);
+  if (!via.length) return;
+  const nomeG = (GRUPPI.find(x => x.id === g) || {}).nome || g;
+  const giorni = new Set(via.map(s => s.d)).size;
+  const diverse = [...new Set(via.filter(s => s.g !== g).map(s => String(s.g).split("~")[1]))];
+  const testo = "Cancello tutta la " + (w.w ? "settimana " + w.w : "settimana") + " dei " + nomeG + ", " + dataBreve(w.i) + " – " + dataBreve(w.f) +
+    (diverse.length ? ", comprese le sedute diverse di " + diverse.join(", ") : "") + ": " +
+    via.length + " serie in " + giorni + (giorni === 1 ? " giorno, " : " giorni, ") + fmt(totale(via)) + " m.\nNon si torna indietro.";
   if (!confirm(testo)) return;
   const ids = via.map(s => s.id);
   butta(ids);
