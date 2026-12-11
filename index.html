@@ -838,6 +838,16 @@ b, strong{font-weight:600}
 /* anteprima del testo: il giorno sopra le serie che ci vanno */
 #prevt-elenco .giorno-prev{list-style:none; font-family:var(--f-num); font-weight:600; font-size:14px; color:var(--sabbia); padding:12px 0 4px; border-top:1px solid var(--linea)}
 #prevt-elenco .giorno-prev:first-child{border-top:none; padding-top:4px}
+
+/* cancella la giornata: nel titolo «Serie», discreto finché non serve */
+.canc-giornata{margin-left:auto; display:inline-flex; align-items:center; gap:6px; font:inherit; font-family:var(--f-testo); font-size:13px; font-weight:400;
+  color:var(--nebbia); background:none; border:1px solid var(--bordo); border-radius:8px; padding:4px 12px; min-height:32px; cursor:pointer;
+  transition:color .15s, border-color .15s, background .15s}
+.canc-giornata .ico{width:16px; height:16px}
+@media (hover:hover){.canc-giornata:hover{color:var(--sp); border-color:var(--sp)}}
+.canc-giornata:active{background:rgba(226,71,92,.12); color:var(--sp)}
+.canc-giornata:focus-visible{outline:2px solid var(--sp); outline-offset:2px}
+@media (pointer:coarse){.canc-giornata{min-height:44px}}
 </style>
 </head>
 <body>
@@ -972,7 +982,7 @@ def 1x200 mx en1 // social"></textarea>
         </div>
 
         <div class="sez">
-          <h2 class="titolo-sez">Serie</h2>
+          <h2 class="titolo-sez">Serie <button type="button" id="canc-giornata" class="canc-giornata" data-icona="cestino" hidden>Cancella giornata</button></h2>
           <div class="pannello">
             <ul class="serie" id="elenco-serie"></ul>
           </div>
@@ -1203,6 +1213,7 @@ const ICONE = {
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   sx: '<path d="m15 18-6-6 6-6"/>',
   dx: '<path d="m9 18 6-6-6-6"/>',
+  cestino: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
   ricarica: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>'
 };
 const icona = (nome, cls) => '<svg class="ico' + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONE[nome] + '</svg>';
@@ -3521,6 +3532,8 @@ function disegnaSeduta(){
 
   const ul = document.getElementById("elenco-serie");
   ul.innerHTML = "";
+  const tc = document.getElementById("canc-giornata");
+  tc.hidden = sync.sola || !daCancellare(d).length;
   if (!lista.length){
     ul.innerHTML = '<li><span class="vuoto">' + esc(testoVuoto()) + '</span></li>';
   } else if (sync.sola){
@@ -6603,6 +6616,32 @@ function pannelloGestione(nome){
   if (vv) vv.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(aggiorna, 60); });
   addEventListener("orientationchange", () => { alto = 0; setTimeout(() => { alto = vv ? vv.height : 0; aggiorna(); }, 400); });
 })();
+
+
+/* ============ cancella la giornata ============
+   Un tasto, una conferma. Dalla seduta del gruppo si cancella tutta la giornata del gruppo, sedute diverse comprese;
+   da una seduta diversa, solo quella. Le serie vanno nel cestino come quando se ne toglie una: il foglio le cancella anche lui. */
+function daCancellare(d){
+  const g = pref.gruppo;
+  return serie.filter(s => s.d === d && (varSel ? s.g === gDest() : (s.g === g || String(s.g).indexOf(g + "~") === 0)));
+}
+document.getElementById("canc-giornata").onclick = () => {
+  const d = document.getElementById("data").value, via = daCancellare(d);
+  if (!via.length) return;
+  const nomeG = (GRUPPI.find(x => x.id === pref.gruppo) || {}).nome || pref.gruppo;
+  const diverse = [...new Set(via.filter(s => s.g !== pref.gruppo).map(s => String(s.g).split("~")[1]))];
+  const chi = varSel ? "la seduta diversa «" + varSel + "» (" + nomeG + ")" : nomeG +
+    (diverse.length ? ", comprese le sedute diverse di " + diverse.join(", ") : "");
+  const testo = "Cancello tutta la giornata di " + dataLunga(d).toLowerCase() + " — " + chi + ": " +
+    via.length + (via.length === 1 ? " serie, " : " serie, ") + fmt(totale(via)) + " m.\nNon si torna indietro.";
+  if (!confirm(testo)) return;
+  const ids = via.map(s => s.id);
+  butta(ids);
+  serie = serie.filter(s => ids.indexOf(s.id) < 0);
+  if (inModifica && ids.indexOf(inModifica) >= 0) chiudiModifica();
+  salvaSerie(); disegnaTutto();
+  if (sync.url && !sync.sola) sincronizza(true);
+};
 
 /* ============ navigazione e avvio ============ */
 function disegnaTutto(){
