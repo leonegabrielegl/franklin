@@ -834,6 +834,10 @@ b, strong{font-weight:600}
 .torna{display:inline-flex; align-items:center; gap:4px}
 .torna .ico{width:16px; height:16px; margin-left:-4px}
 .icona[disabled]{opacity:.3}
+
+/* anteprima del testo: il giorno sopra le serie che ci vanno */
+#prevt-elenco .giorno-prev{list-style:none; font-family:var(--f-num); font-weight:600; font-size:14px; color:var(--sabbia); padding:12px 0 4px; border-top:1px solid var(--linea)}
+#prevt-elenco .giorno-prev:first-child{border-top:none; padding-top:4px}
 </style>
 </head>
 <body>
@@ -1677,16 +1681,33 @@ function righeDiTesto(testo){
   return record.map(cs => cs.length > 1 ? {testo: cs.join("\t"), celle: cs} : {testo: cs[0], celle: null});
 }
 
-// le serie lette, più il resoconto riga per riga per l'anteprima
+// «Lun 7/12» o «# 03/11/2026 - Cadetti»: il giorno scritto, con l'anno più vicino alla data della seduta
+function isoDelGiorno(x, rif){
+  if (!x || !x.g || !x.m || x.m > 12 || x.g > 31) return "";
+  const r = new Date((rif || oggiISO()) + "T12:00:00");
+  const anni = x.a ? [x.a] : [r.getFullYear() - 1, r.getFullYear(), r.getFullYear() + 1];
+  const cand = anni.map(a => new Date(a, x.m - 1, x.g, 12));
+  cand.sort((p, q) => Math.abs(p - r) - Math.abs(q - r));
+  const d = cand[0];
+  if (d.getDate() !== x.g) return "";
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+// le serie lette, più il resoconto riga per riga per l'anteprima.
+// Se il testo copre più giorni (una tabella di settimana, o intestazioni «# 03/11/2026 …») ogni serie va sul suo giorno
 function analizzaTesto(testo){
   const righe = [], lette = [];
-  let ultima = null;
+  let ultima = null, giornoTitolo = "";
+  const rif = (document.getElementById("data") || {}).value || oggiISO();
   espandiCompatte(righeDiTesto(testo)).forEach(rec => {
+    const tit = !rec.celle && String(rec.testo || "").match(/^\s*#+\s*(?:[a-zì]+\.?\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/i);
+    if (tit){ giornoTitolo = isoDelGiorno({g: +tit[1], m: +tit[2], a: tit[3] ? +(tit[3].length === 2 ? "20" + tit[3] : tit[3]) : 0}, rif); return; }
+    const giorno = rec.giorno ? isoDelGiorno(rec.giorno, rif) : giornoTitolo;
     const e = rec.celle ? leggiCelle(rec.celle) : leggiRigaEsito(rec.testo);
     if (rec.compatta && !e.serie){ righe.push({nonLetta: String(rec.testo || "").trim()}); return; }   // un pezzo senza metri non va nella nota di un'altra serie
     if (e.serie && rec.avvisi && rec.avvisi.length) e.avvisi = (e.avvisi || []).concat(rec.avvisi);
     if (e.vuota || e.ignora) return;
     if (e.serie){
+      if (giorno) e.serie.giorno = giorno;
       lette.push(e.serie);
       ultima = {serie: e.serie, avvisi: e.avvisi || []};
       righe.push(ultima);
@@ -1700,7 +1721,10 @@ function analizzaTesto(testo){
     }
     righe.push({nonLetta: String(rec.testo || "").replace(/\t+/g, "  ").trim()});
   });
-  return {serie: lette, righe: righe};
+  // un giorno solo: vale la data scelta nella seduta, come prima
+  const giorni = [...new Set(lette.map(x => x.giorno).filter(Boolean))];
+  if (giorni.length < 2) lette.forEach(x => delete x.giorno);
+  return {serie: lette, righe: righe, giorni: giorni.length > 1 ? giorni.sort() : []};
 }
 const leggiTesto = testo => analizzaTesto(testo).serie;
 function leggiRiga(riga){ const e = leggiRigaEsito(riga); return e.serie || null; }
@@ -1893,10 +1917,14 @@ function anteprimaTesto(){
   document.getElementById("prevt-testo").textContent = lette.length
     ? lette.length + " serie, " + minuti(durataSeduta(lette).sec) : "Nessuna riga";
   document.getElementById("prevt-metri").textContent = fmt(totale(lette)) + " m";
+  if (esito.giorni && esito.giorni.length)
+    document.getElementById("prevt-testo").textContent += " · su " + esito.giorni.length + " giorni, " +
+      esito.giorni.map(x => { const t = new Date(x + "T12:00:00"); return NOMI_GIORNO[gg(x)].slice(0, 3) + " " + t.getDate() + "/" + (t.getMonth() + 1); }).join(", ");
   document.getElementById("aggiungi-testo").disabled = !lette.length;
   // come ho letto ogni riga: la nota compare esattamente come la salverò
   const ul = document.getElementById("prevt-elenco");
   ul.innerHTML = "";
+  let giornoVisto = "";
   esito.righe.forEach(x => {
     const li = document.createElement("li");
     const desc = document.createElement("span"); desc.className = "desc";
@@ -1908,6 +1936,12 @@ function anteprimaTesto(){
       return;
     }
     const s = Object.assign({g: pref.gruppo}, x.serie);
+    if (s.giorno && s.giorno !== giornoVisto){
+      giornoVisto = s.giorno;
+      const t = document.createElement("li"); t.className = "giorno-prev";
+      t.textContent = dataLunga(s.giorno);
+      ul.appendChild(t);
+    }
     const badge = document.createElement("span"); badge.className = "zbadge"; badge.style.background = colZona(s.z);
     const b = document.createElement("b"); b.textContent = descrizione(s);
     desc.append(b, dettaglioNodi(Object.assign({}, s, {n: ""}), false));
@@ -2059,12 +2093,17 @@ function spostaSerie(lista, i, verso){
 
 
 function aggiungiSerie(righe){
-  const d = document.getElementById("data").value;
+  const d0 = document.getElementById("data").value;
   const f = +document.getElementById("stato").value;
-  let ord = serie.filter(s => s.d === d && s.g === gDest())
-    .reduce((a,s) => Math.max(a, s.o || 0), 0);
-  righe.forEach(r => {
-    ord += 10;
+  const ordini = {};
+  const prossimo = d => {
+    if (ordini[d] == null) ordini[d] = serie.filter(s => s.d === d && s.g === gDest()).reduce((a,s) => Math.max(a, s.o || 0), 0);
+    return ordini[d] += 10;
+  };
+  righe.forEach(r0 => {
+    const d = r0.giorno || d0, r = Object.assign({}, r0);
+    delete r.giorno;
+    const ord = prossimo(d);
     serie.push(Object.assign({}, r, {
       o: ord,
       id: Date.now().toString(36) + Math.random().toString(36).slice(2,7),
@@ -2156,6 +2195,14 @@ function lpSedute(nota){
   let ok = conGiorni ? da(pos(ms[2]), pos(ms[3])) : da(0, 6);
   ok = ok.filter(d => gara.indexOf(d) < 0);
   let avviso = "";
+  // i giorni elencati uno per uno, con la data: «lun 4, mar 5, gio 7, ven 8 e sab 9/1»
+  if (n && !conGiorni){
+    // «mer 6/1 (Epifania) chiuso»: un giorno chiuso non è una seduta
+    const el = [...t.matchAll(new RegExp("\\b" + LP_G + "\\.?\\s+\\d{1,2}(?:\\/\\d{1,2})?\\b(?=([^,;:]{0,30}))", "g"))]
+      .filter(q => !/chius|niente|riposo|salta|non si|libero/.test(q[2])).map(q => pos(q[1]));
+    const unici = el.filter((d, i) => el.indexOf(d) === i && gara.indexOf(d) < 0).sort((a, b) => a - b);
+    if (unici.length === n) ok = unici;
+  }
   if (n && !conGiorni && ok.filter(d => d < 6).length > n){
     ok = ok.filter(d => d < 6).slice(0, n);
     avviso = n + " sedute senza i giorni: le metto da " + LP_NOMI[ok[0]] + " a " + LP_NOMI[ok[ok.length - 1]] + ".";
@@ -2259,8 +2306,12 @@ function lpGiornate(righe, gruppoFile, multi){
       if (zone.some(x => x.indexOf("%") >= 0)) inPercento = true;
       giorni.push({d: d, m: lpMetri(c[ci.m]), grezzi: zone});
     }
+    // l'ultima colonna col nome di un atleta («Nome», «Nome, rispetto al gruppo»): è la sua settimana, non quella del gruppo
+    const ultima = lpPulisci(lpCelle(r).slice(-1)[0] || "");
+    const individuale = /^[A-ZÀ-Ý][a-zà-ÿ'’]{2,}\b/.test(ultima) &&
+      !/^(contenuto|seduta|sedute|note?|tempo|blocchi|cosa|struttura|giorno|metri|sp|en|tec|tot|totale|descrizione|lavoro|serie|dettaglio|obiettivo)/i.test(ultima);
     if (giorni.length)
-      tabelle.push({g: gruppo, w: sett, titolo: titolo, riga: i + 1,
+      tabelle.push({g: gruppo, w: sett, titolo: titolo, riga: i + 1, individuale: individuale,
                     tipo: inPercento ? "percentuali" : "metri", giorni: giorni});
     i = j - 1;
   }
@@ -2275,7 +2326,7 @@ function lpScegliGiornate(tabelle, multi){
   Object.keys(perSett).forEach(k => {
     const elenco = perSett[k];
     const inMetri = elenco.filter(t => t.tipo === "metri");
-    const scelta = inMetri[0] || elenco[0];
+    const scelta = inMetri.find(t => !t.individuale) || elenco.find(t => !t.individuale) || inMetri[0] || elenco[0];
     const leggi = t => t.giorni.map(x => {
       let z;
       if (t.tipo === "metri") z = x.grezzi.map(lpMetri);
@@ -2289,7 +2340,7 @@ function lpScegliGiornate(tabelle, multi){
     const soloPerSe = multi || !/\btipo\b/i.test(scelta.titolo) || /test/i.test(scelta.titolo);
     if (inMetri.length > 1){
       const firma = t => leggi(t).map(x => [x.d, x.m].concat(x.z).join(",")).join(";");
-      if (inMetri.slice(1).some(t => firma(t) !== firma(scelta)))
+      if (inMetri.slice(1).some(t => !t.individuale && firma(t) !== firma(scelta)))
         avvisi.push(`${g} sett. ${w}: ${inMetri.length} tabelle in metri diverse (righe ${inMetri.map(t => t.riga).join(", ")}); uso la prima.`);
     }
 
@@ -2473,7 +2524,7 @@ function lpCompattaScheda(s){
    Il risultato è un elenco {n: nome, t: titolo, x: riassunto, gg: [{i: data, m: metri, x: testo, k}]}
    con k = 0 seduta diversa da scrivere, 1 come il gruppo, 2 nessuna seduta (gara o libero). */
 const LP_DEV_GIORNO = {lun: 0, mar: 1, mer: 2, gio: 3, ven: 4, sab: 5, dom: 6};
-const LP_DEV_NON_NOMI = /^(come|gruppo|test|nota|note|decisione|verifica|perché|attenzione|regola|il|lo|la|le|tutti|nessun|nessuno|nessuna|secco|sett|settimana|seduta|giorno|che|per|con|dopo|prima|rispetto|ripetizione|tabella|vedi|stato)$/i;
+const LP_DEV_NON_NOMI = /^(obiettivo|obiettivi|gara|gare|criteria|come|gruppo|test|nota|note|decisione|verifica|perché|attenzione|regola|il|lo|la|le|tutti|nessun|nessuno|nessuna|secco|sett|settimana|seduta|giorno|che|per|con|dopo|prima|rispetto|ripetizione|tabella|vedi|stato)$/i;
 const LP_DEV_TRACCIA = /deviazion[ei]\s+individual|settiman[ae]\s+individual|sedut[ae]\s+individual/i;
 
 // «26/10» → data ISO, nell'anno più vicino al riferimento (la data dello stato in vigore, o oggi)
@@ -2688,6 +2739,20 @@ function leggiProgrammazione(testo, nomeFile){
   if (!esito.giorni.length)
     esito.avvisi.push("Nessuna giornata tipo trovata: controlla che le intestazioni delle settimane tipo contengano «(sett. N».");
 
+  // i giorni di seduta: se il documento ha la tabella giorno per giorno della settimana, valgono i suoi giorni
+  // (la nota del piano può dire solo «5 sedute»); i giorni di gara restano quelli della nota
+  if (esito.piano.length){
+    const tolti = [];
+    esito.piano.forEach(r => {
+      const dd = [...new Set(esito.giorni.filter(x => x.w === r.w && x.m > 0).map(x => x.d))].sort((a, b) => a - b);
+      if (dd.length < 2) return;
+      const nuovi = [0,1,2,3,4,5].every(d => dd.indexOf(d) >= 0) ? null : dd;
+      if (JSON.stringify(nuovi) === JSON.stringify(r.gg || null)) return;
+      if (r.gg || nuovi) tolti.push(r.w);
+      if (nuovi) r.gg = nuovi; else delete r.gg;
+    });
+    esito.avvisi = esito.avvisi.filter(a => !tolti.some(w => a.indexOf("Settimana " + w + ":") === 0 && a.indexOf("senza i giorni") > 0));
+  }
   // le giornate devono chiudere sul piano della loro settimana
   if (esito.piano.length){
     const perSett = {};
@@ -3568,7 +3633,7 @@ function disegnaSettimana(){
     if (ok.indexOf(gg(iso)) >= 0 && iso >= oggiISO() && !serie.some(s => s.g === g && s.d === iso && s.f !== 0)) giorniRimasti++;
   }
   document.getElementById("w-manca").innerHTML = !target ? "Nessun obiettivo a piano"
-    : manca > 0 ? "Mancano <b>" + fmt(manca) + " m</b>" : "Obiettivo superato di <b>" + fmt(-manca) + " m</b>";
+    : manca > 0 ? "Mancano <b>" + fmt(manca) + " m</b>" : manca === 0 ? "Obiettivo raggiunto" : "Obiettivo superato di <b>" + fmt(-manca) + " m</b>";
   document.getElementById("w-ritmo").textContent = (manca > 0 && giorniRimasti > 0)
     ? giorniRimasti + (giorniRimasti === 1 ? " seduta da " : " sedute da ") + fmt(manca / giorniRimasti) + " m"
     : (mProg > 0 ? fmt(mProg) + " m programmati" : "");
@@ -3887,7 +3952,8 @@ const RC_BREVI = [
   {re: /^(tec|tecnica)$/i, b: "tec", z: "tec", u: 50},
   {re: /^(pre|pre-?serie)$/i, b: "pre", z: "en1", u: 50},
   {re: /^(compl?|complemento)$/i, b: "comp", z: "en1", u: 50},
-  {re: /^(defat|def|defaticamento)$/i, b: "def", z: "en1", u: 0}
+  {re: /^(defat|def|defaticamento)$/i, b: "def", z: "en1", u: 0},
+  {re: /^(sciolto|sciolti|easy)$/i, b: "main", z: "en1", u: 0}
 ];
 const RC_ZONA = t => {
   const k = String(t || "").toLowerCase().replace(/\s+/g, "");
@@ -3954,7 +4020,9 @@ function rcAttrezzi(t){
 }
 // una parola che dice la zona quando il documento non la scrive (nei documenti il LIT si conta in En-2)
 function rcZonaDaParole(t){
-  if (/\b(USRPT|ritmo gara|passo gara)\b/i.test(t)) return "sp";
+  if (/\b(USRPT|ritmo gara|passo gara|race-?pace|RP|broken)\b/i.test(t)) return "sp";
+  if (!/\btest\b/i.test(t) && /\b(partenz\w*|uscit\w*|virat\w*)\b/i.test(t) && /(blocco|15\s*m|massimal|veloc)/i.test(t)) return "sp";
+  if (new RegExp("\\bpartenze\\s+" + RC_NUM + "\\s*[x×]", "i").test(t)) return "sp";                 // «partenze 8×25»: i tuffi
   if (/\bLIT\b/.test(t)) return "en2";
   return "";
 }
@@ -3982,12 +4050,13 @@ function rcCoda(t){
 
 // un blocco scritto corto: «WU800», «TEC600(drill …)», «compl.400», «defat300», «WU900 (700 SL facile + 4×50 progressivo)»
 function rcBreve(parte){
-  const m = parte.match(new RegExp("^([A-Za-zÀ-ÿ-]+)\\.?[\\s-]*" + RC_NUM + "\\s*(?:m\\b)?\\s*(.*)$", "i"));
+  // fra il nome e i metri può esserci una parola: «defat post-test 400»
+  const m = parte.match(new RegExp("^([A-Za-zÀ-ÿ-]+)\\.?[\\s-]*(?:([a-zà-ÿ][a-zà-ÿ-]*)\\s+)?" + RC_NUM + "\\s*(?:m\\b)?\\s*(.*)$", "i"));
   if (!m) return null;
   const tipo = RC_BREVI.find(x => x.re.test(m[1]));
   if (!tipo) return null;
-  const tot = rcNum(m[2]);
-  let resto = m[3].trim(), dentro = "";
+  const tot = rcNum(m[3]);
+  let resto = ((m[2] ? m[2] + " " : "") + m[4]).trim(), dentro = "";
   const par = resto.match(/^\((.*)\)\s*(.*)$/);
   if (par){ dentro = par[1].trim(); resto = par[2].trim(); }
   const st = rcStile(dentro + " " + resto), a = rcAttrezzi(dentro + " " + resto);
@@ -4025,6 +4094,10 @@ function rcRipetute(t){
   // un broken 100 è una ripetuta da 100 spezzata: la partenza vale per i 100, e così il tempo della seduta torna
   q = t.match(new RegExp(RC_NUM + "\\s*[x×]\\s*broken\\s*" + RC_NUM, "i"));
   if (q) return {gi: 1, r: rcNum(q[1]), m: rcNum(q[2]), dentro: "broken " + rcNum(q[2]), via: q};
+  q = t.match(new RegExp("broken\\s*" + RC_NUM + "\\s*[x×]\\s*" + RC_NUM, "i"));                 // «broken 100 ×3»
+  if (q) return {gi: 1, r: rcNum(q[2]), m: rcNum(q[1]), dentro: "broken " + rcNum(q[1]), via: q};
+  q = t.match(/(?:scala|piramide)?\s*(\d{2,4})((?:\s*-\s*\d{2,4}){2,})/i);                         // «scala 250-250-200-150»
+  if (q) return {gi: 1, r: 1, m: 0, lista: [q[1]].concat(q[2].split("-").map(x => x.trim()).filter(Boolean)).map(Number), dentro: "", via: q};
   q = t.match(new RegExp(RC_NUM + "\\s*[x×]\\s*\\(?\\s*" + RC_NUM + "(?:\\s*m\\b)?\\)?", "i"));
   if (q) return {gi: 1, r: rcNum(q[1]), m: rcNum(q[2]), dentro: "", via: q};
   q = t.match(new RegExp("(^|[\\s.])" + RC_NUM + "(?:\\s?m)?(?=[\\s,;]|$)"));
@@ -4034,48 +4107,94 @@ function rcRipetute(t){
 
 // una serie: «Sp-3 4×(4×25 con 15 m massimali) part.1'30" recupero fermo, 3' tra le serie con 100 sciolto + 1' fermo = 400 Sp + 300 En-1 (nota)»
 function rcSerie(parte){
+  const catena = rcCatena(parte);
+  if (catena) return catena;
   const c = rcCoda(parte);
   let t = c.resto;
+  // i conti scritti nella parentesi in coda: «(50 sciolto nei rec. = 300 En-1)», «(part.1'30", 75 sciolto … = 600 En-1)»
+  const contiCoda = [];
+  let partCoda = "";
+  c.coda = c.coda.map(x => {
+    const q = x.match(new RegExp("=\\s*(" + RC_NUM + "\\s*(?:m\\b)?\\s*(?:En-?[123]|TEC|Sp)(?:-?\\d)?(?:\\s*\\+\\s*" + RC_NUM + "\\s*(?:m\\b)?\\s*(?:En-?[123]|TEC|Sp)(?:-?\\d)?)*)\\s*(?:[,;].*)?$", "i"));
+    if (!q) return x;
+    q[1].split("+").forEach(y => {
+      const k = y.trim().match(new RegExp("^" + RC_NUM + "\\s*(?:m\\b)?\\s*(En-?[123]|TEC|Sp)", "i"));
+      if (k) contiCoda.push({m: rcNum(k[1]), z: RC_ZONA(k[2]), n: "", coda: true});
+    });
+    let prima = x.slice(0, q.index);
+    const pc = rcPartenza(prima);
+    if (!partCoda && pc.p){ partCoda = pc.p; prima = prima.replace(pc.via, " "); }
+    return rcRipulisci(prima);
+  }).filter(Boolean);
   // i conti: dopo il primo «=» fuori dalle parentesi
   const conti = [];
   let prof = 0, uguale = -1;
   for (let i = 0; i < t.length; i++){ if (t[i] === "(") prof++; else if (t[i] === ")") prof--; else if (t[i] === "=" && !prof){ uguale = i; break; } }
   if (uguale >= 0){
     t.slice(uguale + 1).split("+").forEach(x => {
-      const q = x.trim().match(new RegExp("^" + RC_NUM + "\\s*(?:m\\b)?\\s*(En-?[123]|TEC|Sp(?:-?\\d)?)?\\s*(.*)$", "i"));
+      const q = x.trim().match(new RegExp("^" + RC_NUM + "(?![\\d'\"])\\s*(?:m\\b)?\\s*(En-?[123]|TEC|Sp(?:-?\\d)?)?\\s*(.*)$", "i"));
       if (q) conti.push({m: rcNum(q[1]), z: q[2] ? RC_ZONA(q[2]) : "", n: rcRipulisci(q[3])});
     });
     t = t.slice(0, uguale);
   }
-  // la zona in testa
-  let z = "";
-  const etichetta = t.match(/^\s*(Sp|En|TEC)(?:[-\s]?([123]))?(?=[\s(]|$)/i);
-  if (etichetta){ z = RC_ZONA(etichetta[0]); t = t.slice(etichetta[0].length); }
+  contiCoda.forEach(x => conti.push(x));
+  // la zona in testa («Sp/RP 3×250» vale Sp)
+  let z = "", zScritta = false;
+  const etichetta = t.match(/^\s*(Sp|En|TEC)(?:[-\s]?([123]))?(?:\/[A-Za-z]+)?(?=[\s(]|$)/i);
+  if (etichetta){ z = RC_ZONA(etichetta[0]); zScritta = true; t = t.slice(etichetta[0].length); }
   // «3×200 part. 5'15" + 1×250 part. 6'30"»: più pezzi della stessa serie
   const pezzi = rcDividi(t, r => new RegExp("^\\s*" + RC_NUM + "\\s*[x×]", "i").test(r));
   const serie = [];
   let testoTutto = "";
   pezzi.forEach(x => {
-    const rip = rcRipetute(x);
+    let rip = rcRipetute(x);
+    // «partenze/15 m ×8 = 200»: le volte dopo, la misura dai conti
+    if (!rip){
+      const q = x.match(new RegExp("[x×]\\s*" + RC_NUM + "\\s*$", "i")), tot0 = conti.length ? conti[0].m : 0;
+      if (q && tot0 && tot0 % rcNum(q[1]) === 0 && (tot0 / rcNum(q[1])) % 25 === 0)
+        rip = {gi: 1, r: rcNum(q[1]), m: tot0 / rcNum(q[1]), dentro: "", via: {index: q.index, 0: q[0]}};
+    }
     if (!rip){ if (serie.length) serie[serie.length - 1].extra.push(x); return; }
     const prima = x.slice(0, rip.via.index), dopo = x.slice(rip.via.index + rip.via[0].length);
     const part = rcPartenza(dopo);
     const resto = part.via ? dopo.replace(part.via, " ") : dopo;
     testoTutto += " " + prima + " " + rip.dentro + " " + resto;
+    if (rip.lista){
+      // una scala: una serie per misura, con la sua partenza se il documento le scrive tutte
+      const pp = part.via ? (part.via.match(/\d{1,2}'\s*\d{0,2}"?|\d{1,2}"/g) || []) : [];
+      const tutte = pp.length === rip.lista.length ? pp.map(y => rcPartenza("part." + y).p) : null;
+      rip.lista.forEach((m, i) => serie.push({gi: 1, r: 1, m: m, p: tutte ? tutte[i] : (i ? "" : part.p),
+        parti: [i ? "" : prima, i ? "" : "scala " + rip.lista.join("-"), i ? "" : resto, tutte ? "" : (i ? "" : part.altre)], extra: []}));
+      return;
+    }
     serie.push({gi: rip.gi, r: rip.r, m: rip.m, p: part.p, parti: [prima, rip.dentro, resto, part.altre], extra: []});
   });
+  if (partCoda && serie.length && !serie[0].p) serie[0].p = partCoda;
   if (!serie.length) return null;
   const tot = serie.reduce((x, y) => x + rcMetri(y), 0), avvisi = [];
   // la zona della serie: quella in testa, o quella dei conti che fa i suoi metri (meglio se non è En-1), o una parola
   let principale = null, senzaZona = false;
+  const fuori = conti.filter(x => !x.coda);
   if (z) principale = conti.find(x => x.z === z) || conti.find(x => !x.z && x.m === tot) || null;
   else {
-    const giuste = conti.filter(x => x.z && x.m === tot);
-    principale = giuste.find(x => x.z !== "en1") || giuste[0] || conti.find(x => !x.z && x.m === tot) || conti.find(x => x.z) || null;
-    z = (principale && principale.z) || rcZonaDaParole(testoTutto) || "";
+    const giuste = fuori.filter(x => x.z && x.m === tot);
+    principale = giuste.find(x => x.z !== "en1") || giuste[0] || fuori.find(x => !x.z && x.m === tot) ||
+      conti.filter(x => x.z && x.m === tot && x.z !== "en1")[0] || fuori.find(x => x.z) || null;
+    z = (principale && principale.z) || "";
+    if (z) zScritta = true;
+    else z = rcZonaDaParole(testoTutto) || "";
     if (!z){ z = rcZonaTest(testoTutto, tot) || "en1"; senzaZona = true; }
   }
-  if (principale && principale.m !== tot)
+  // il documento conta più metri della serie («2×(4×25 … + 1×50 libero massimale …) = 300 Sp»): la parte che manca
+  // è nella stessa zona, una volta per giro; si aggiunge come serie a sé, con l'avviso
+  let mancano = 0;
+  if (principale && principale.m > tot && principale.z){
+    const d = principale.m - tot, s0 = serie[0], k = s0.gi > 1 && d % s0.gi === 0 && (d / s0.gi) % 25 === 0 ? s0.gi : 1;
+    mancano = d;
+    avvisi.push("il documento conta " + fmt(principale.m) + " m di " + nomeZona(z) + ", la serie ne fa " + fmt(tot) +
+      ": aggiungo " + (k > 1 ? k + "×" + d / k : fmt(d)) + " in " + nomeZona(z) + ", controlla");
+    serie.push({gi: 1, r: k, m: d / k, p: "", parti: ["parte contata dal documento e non scritta come ripetuta", "", "", ""], extra: []});
+  } else if (principale && principale.m !== tot)
     avvisi.push("il documento conta " + fmt(principale.m) + " m di " + nomeZona(z) + ", la serie ne fa " + fmt(tot));
   const st = rcStile(testoTutto), stile = st.s || "sl";
   const togliStile = x => st.via ? String(x).replace(new RegExp("\\b" + st.via + "\\b"), " ") : x;
@@ -4085,14 +4204,16 @@ function rcSerie(parte){
                    : [prima, resto].filter(Boolean).join(" ");
     return rcRipulisci([n, altre].concat(x.extra.map(y => rcRipulisci(togliStile(y)))).concat(i === serie.length - 1 ? c.coda : []).filter(Boolean).join(", "));
   };
-  const righe = serie.map((x, i) => ({b: "main", gi: x.gi, r: x.r, m: x.m, s: stile, z: z, a: rcAttrezzi(x.parti.join(" ")), p: x.p, n: notaDi(x, i)}));
+  const righe = serie.map((x, i) => ({b: "main", gi: x.gi, r: x.r, m: x.m, s: stile, z: z, a: rcAttrezzi(x.parti.join(" ")), p: x.p, n: notaDi(x, i), ind: !zScritta}));
   if (senzaZona && /\b(test|max|massimal)/i.test(testoTutto))
     avvisi.push("il documento non scrive la zona di questa serie: l'ho messa in " + nomeZona(z) + ", correggila se serve");
   // il resto dei conti è nuotato nei recuperi: quante volte e quanto, dal testo («100 sciolto», «3' tra le serie»)
-  let metri = tot;
+  let metri = tot + mancano;
   const s0 = serie[0];
   conti.filter(x => x !== principale && x.m > 0).forEach(x => {
-    const d = (testoTutto.match(/(\d+)\s*(?:m\s*)?(?:sciolt|facil|easy|lent)/i) || [])[1];
+    // «75 sciolto nei recuperi», non «10 sciolti» di una ripetuta da 25: la misura che sta nei conti
+    const dd0 = [...(testoTutto + " " + c.coda.join(" ")).matchAll(/(\d+)\s*(?:m\s*)?(?:sciolt|facil|easy|lent)/gi)].map(q => +q[1]);
+    const d = dd0.find(n => n >= 25 && x.m % n === 0) || dd0[0];
     let k, dd;
     if (!x.z && x.n){ k = 1; dd = x.m; }                                 // «+250 sciolto subito dopo»: un pezzo a sé
     else if (d && x.m % +d === 0){ k = x.m / +d; dd = +d; }
@@ -4110,35 +4231,196 @@ function rcSerie(parte){
   return {righe: righe, metri: metri, avvisi: avvisi};
 }
 
-// una riga intera, o la riga di una tabella dei documenti («| Mar 3/11 | 5.300 | … | WU800+… |»)
+
+// «Sp 8×25 … =200 + 8×50 max … =400 + 8×25 … =200 → tot. 800 Sp + 800 En-1», «… =300 + broken 100 ×3 … =300 (tot.1.000)
+// con recupero nuotato 1.000»: più serie in fila, ognuna coi suoi metri; i conti finali dicono il nuotato nei recuperi
+function rcCatena(parte){
+  let t = parte.trim(), fine = [];
+  // in coda: «→ tot. 800 Sp + 800 En-1», «(tot.1.000)», «con recupero nuotato 1.000»
+  const freccia = t.match(/\s*(?:→|->)\s*tot\.?\s*(.*)$/i);
+  if (freccia){ fine = freccia[1].split("+"); t = t.slice(0, freccia.index); }
+  let nuotato = 0;
+  const rec = t.match(new RegExp("\\s*con\\s+recupero\\s+nuotato\\s+" + RC_NUM + "\\s*$", "i"));
+  if (rec){ nuotato = rcNum(rec[1]); t = t.slice(0, rec.index); }
+  t = t.replace(new RegExp("\\s*\\(\\s*tot\\.?\\s*" + RC_NUM + "\\s*\\)\\s*$", "i"), "");
+  // si taglia al «+» che segue un «=metri» (con la sua eventuale parentesi) e apre un pezzo nuovo
+  const pezzi = [];
+  let prof = 0, inizio = 0;
+  for (let i = 0; i < t.length; i++){
+    const ch = t[i];
+    if (ch === "(") prof++;
+    else if (ch === ")") prof = Math.max(0, prof - 1);
+    else if (ch === "+" && !prof){
+      const prima = t.slice(inizio, i), dopo = t.slice(i + 1);
+      if (new RegExp("=\\s*" + RC_NUM + "\\s*(?:m\\b)?\\s*(?:\\([^()]*\\))?\\s*$").test(prima) &&
+          new RegExp("^\\s*(?:" + RC_NUM + "\\s*[x×]|" + RC_NUM + "\\s+(?:m\\s+)?(?!sciolt|facil|rec)[A-Za-zÀ-ÿ]|[A-Za-zÀ-ÿ])", "i").test(dopo) &&
+          !new RegExp("^\\s*" + RC_NUM + "\\s*(?:m\\b)?\\s*(?:En|TEC|Sp)\\b", "i").test(dopo)){
+        pezzi.push(prima); inizio = i + 1;
+      }
+    }
+  }
+  pezzi.push(t.slice(inizio));
+  if (pezzi.length < 2) return null;
+  const etichetta = x => (x.match(/^\s*(Sp|En|TEC)(?:[-\s]?[123])?(?:\/[A-Za-z]+)?(?=[\s(]|$)/i) || [""])[0].trim();
+  let testa = "";
+  const righe = [], avvisi = [];
+  let metri = 0;
+  pezzi.forEach((x, i) => {
+    let y = x.trim();
+    // un pezzo senza zona prende quella dell'ultimo pezzo che la scrive, a meno che le parole dicano altro («partenze 8×25 dal blocco»)
+    if (etichetta(y)) testa = etichetta(y);
+    else if (i && testa && !rcZonaDaParole(y)) y = testa + " " + y;
+    const e = rcSerie(y);
+    if (!e){ avvisi.push("non ho letto «" + rcRipulisci(x).slice(0, 40) + "»"); return; }
+    e.righe.forEach(w => righe.push(w));
+    avvisi.push.apply(avvisi, e.avvisi);
+    metri += e.metri;
+  });
+  // i conti finali: quello che manca in una zona è nuotato nei recuperi (En-1) o una parte non scritta
+  const perZona = {};
+  righe.forEach(w => perZona[w.z] = (perZona[w.z] || 0) + rcMetri(w));
+  const finali = fine.map(x => x.trim().match(new RegExp("^" + RC_NUM + "\\s*(?:m\\b)?\\s*(En-?[123]|TEC|Sp)", "i")))
+    .filter(Boolean).map(q => ({m: rcNum(q[1]), z: RC_ZONA(q[2])}));
+  if (nuotato && !finali.some(x => x.z === "en1")) finali.push({m: nuotato + (perZona.en1 || 0), z: "en1"});
+  finali.forEach(x => {
+    const d = x.m - (perZona[x.z] || 0);
+    if (d <= 0) return;
+    const k = d % 100 === 0 ? d / 100 : (d % 50 === 0 ? d / 50 : 1), mm = d / k;
+    righe.push({b: "main", gi: 1, r: k, m: mm, s: "sl", z: x.z, a: [], p: "",
+      n: x.z === "en1" ? "nuotato nei recuperi" : "parte contata dal documento e non scritta come ripetuta"});
+    if (x.z !== "en1") avvisi.push("il documento conta " + fmt(d) + " m di " + nomeZona(x.z) + " in più delle ripetute scritte: li aggiungo, controlla");
+    metri += d;
+  });
+  return righe.length ? {righe: righe, metri: metri, avvisi: avvisi} : null;
+}
+
+// «misti 1.200 (TEC 800: 8×50 drill dorso e rana part. 1'20" + 8×50 virate part. 1'10"; En-1 400: 4×100 MX sciolti part. 2'15")»,
+// «misti 1.000 (4×200 MX En-1 part. 4'15" + 4×50 dorso sciolto)», «subacquee progressive 500 (… = TEC250, … = 250 En-1 …)»:
+// un nome, i metri e fra parentesi come si dividono. Se la parentesi non torna coi metri, ci pensa rcSerie
+const RC_STILE_PAROLA = [[/\bdorso\b/i, "do"], [/\brana\b/i, "ra"], [/\bfarfalla\b|\bdelfino\b/i, "fa"], [/\bstile libero\b|\bcrawl\b/i, "sl"]];
+function rcStileDi(t, nome){
+  const c = rcStile(t).s;
+  if (c) return c;
+  const trovati = RC_STILE_PAROLA.filter(x => x[0].test(t)).map(x => x[1]);
+  if (trovati.length === 1) return trovati[0];
+  if (trovati.length > 1 || /\bmist/i.test(nome)) return "mx";
+  return "sl";
+}
+function rcBlocco(parte){
+  const m = parte.trim().match(new RegExp("^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\\s-]*?)\\s+" + RC_NUM + "\\s*(?:m\\b)?\\s*\\((.*)\\)\\s*(.*)$"));
+  if (!m || /^(Sp|En|TEC)\b/i.test(m[1]) || RC_BREVI.some(x => x.re.test(m[1].trim()))) return null;
+  const nome = m[1].trim(), tot = rcNum(m[2]), dentro = m[3], dopo = rcRipulisci(m[4]);
+  const ZQ = "(?:En-?[123]|TEC|Sp)";
+  const righe = [];
+  // a gruppi, separati da «;»: ognuno può aprire con «TEC 800:»
+  dentro.split(";").forEach(g => {
+    const et = g.match(new RegExp("^\\s*(" + ZQ + ")\\s*" + RC_NUM + "\\s*:\\s*", "i"));
+    const zg = et ? RC_ZONA(et[1]) : "", corpo = et ? g.slice(et[0].length) : g;
+    rcDividi(corpo, r => new RegExp("^\\s*" + RC_NUM + "\\s*[x×]", "i").test(r)).forEach(x => {
+      const q = x.match(new RegExp(RC_NUM + "\\s*[x×]\\s*" + RC_NUM));
+      if (!q) return;
+      const zi = (x.match(new RegExp("\\b" + ZQ + "\\b", "i")) || [])[0];
+      const z = zg || (zi ? RC_ZONA(zi) : "") || (/sciolt|facil/i.test(x) ? "en1" : "en1");
+      const part = rcPartenza(x);
+      let n = x.replace(q[0], " ").replace(part.via, " ");
+      if (zi) n = n.replace(zi, " ");
+      const st = rcStile(n);
+      if (st.via) n = n.replace(new RegExp("\\b" + st.via + "\\b"), " ");
+      righe.push({b: "main", gi: 1, r: rcNum(q[1]), m: rcNum(q[2]), s: rcStileDi(x, nome), z: z, a: rcAttrezzi(x), p: part.p,
+        n: rcRipulisci([righe.length ? "" : nome, n].filter(Boolean).join(", "))});
+    });
+  });
+  if (righe.length && righe.reduce((a, x) => a + rcMetri(x), 0) === tot){
+    if (dopo) righe[righe.length - 1].n = rcRipulisci([righe[righe.length - 1].n, dopo].filter(Boolean).join(", "));
+    return {righe: righe, metri: tot, avvisi: []};
+  }
+  // altrimenti i metri per zona scritti nella parentesi («TEC250», «250 En-1»), se tornano col totale
+  const zone = [];
+  const re = new RegExp("(?:\\b(" + ZQ + ")\\s*" + RC_NUM + "(?![\\d×x])|(?:^|[^\\d.,×x])" + RC_NUM + "\\s*(?:m\\s*)?(" + ZQ + ")\\b)", "gi");
+  let q;
+  while ((q = re.exec(dentro))) zone.push(q[1] ? {z: RC_ZONA(q[1]), m: rcNum(q[2])} : {z: RC_ZONA(q[4]), m: rcNum(q[3])});
+  if (zone.length < 2 || zone.reduce((a, x) => a + x.m, 0) !== tot) return null;
+  const da25 = /[x×]\s*25\b/.test(dentro);
+  return {righe: zone.map((x, i) => {
+    const u = da25 && x.m % 25 === 0 ? 25 : (x.m % 50 === 0 ? 50 : x.m);
+    return {b: x.z === "tec" ? "tec" : "main", gi: 1, r: x.m / u, m: u, s: rcStileDi(dentro, nome), z: x.z, a: rcAttrezzi(dentro), p: "",
+      n: rcRipulisci(i ? "" : [nome, dentro, dopo].filter(Boolean).join(", "))};
+  }), metri: tot, avvisi: []};
+}
+
+// una riga intera, o la riga di una tabella dei documenti («| Mar 3/11 | 5.300 | … | WU800+… |»).
+// Le righe delle varianti individuali sono scritte a frasi («WU600 + pre200 build; partenze 6×25 …, = 150 Sp + 450 En-1; 500 gambe …»):
+// se la lettura a blocchi non torna coi metri della tabella, si prova a frasi e si tiene quella che torna
 function leggiCompatta(rigaIn){
-  let t = rcPulisci(rigaIn), dich = null, dichZone = null;
+  const a = leggiCompattaCome(rigaIn, false);
+  if (!a || a.dich == null || a.metri === a.dich) return a;
+  const b = leggiCompattaCome(rigaIn, true);
+  return b && Math.abs(b.metri - b.dich) < Math.abs(a.metri - a.dich) ? b : a;
+}
+// la prosa: «;» e i punti fra una frase e l'altra separano i blocchi come il «+»; le frasi senza metri restano fuori
+function rcProsa(t){
+  let out = "", prof = 0;
+  for (let i = 0; i < t.length; i++){
+    const c = t[i];
+    if (c === "(") prof++;
+    else if (c === ")") prof = Math.max(0, prof - 1);
+    if (!prof && (c === ";" || (c === "." && /^\s+[A-ZÀ-Ý*]/.test(t.slice(i + 1)) && !/\d$/.test(t.slice(0, i))))) { out += "\u0001"; continue; }
+    out += c;
+  }
+  return out;
+}
+function leggiCompattaCome(rigaIn, prosa){
+  let t = rcPulisci(rigaIn), dich = null, dichZone = null, giorno = null;
   if (!t || t[0] === "#" || /(^|\s)\/\//.test(t)) return null;
   if (t[0] === "|"){
     const celle = t.split("|").map(x => x.trim()).filter(Boolean);
-    const cand = celle.filter(x => x.indexOf("+") >= 0).sort((a, b) => b.length - a.length)[0];
+    // la seduta è la cella con i blocchi; un'etichetta come «Lun (SL soglia + LIT)» non lo è
+    const cand = celle.slice(1).filter(x => x.indexOf("+") >= 0).sort((a, b) => b.length - a.length)[0];
     if (!cand) return null;
+    const gq = (celle[0] || "").match(/^(lun|mar|mer|gio|ven|sab|dom)[a-zì]*\.?\s+(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/i);
+    if (gq) giorno = {g: +gq[2], m: +gq[3], a: gq[4] ? +(gq[4].length === 2 ? "20" + gq[4] : gq[4]) : 0};
     const n = x => new RegExp("^" + RC_NUM + "$").test(x || "");
     if (n(celle[1])) dich = rcNum(celle[1]);
     // «Giorno | Metri | En-1 | TEC | En-2 | En-3 | Sp | Seduta»: le zone della riga sono un controllo in più
     if ([2, 3, 4, 5, 6].every(i => n(celle[i]))) dichZone = {en1: rcNum(celle[2]), tec: rcNum(celle[3]), en2: rcNum(celle[4]), en3: rcNum(celle[5]), sp: rcNum(celle[6])};
     t = cand;
   }
-  const parti = rcParti(t);
+  if (prosa) t = rcProsa(t);
+  const parti = prosa ? [].concat.apply([], t.split("\u0001").map(x => rcParti(x.trim())).filter(x => x.length)) : rcParti(t);
+  // «come C3: WU400+…»: il richiamo in testa non è un blocco
+  if (parti.length && !rcBreve(parti[0])){
+    const q = parti[0].match(/^[^:()+]{1,40}:\s*(.+)$/);
+    if (q && rcBreve(q[1])) parti[0] = q[1];
+  }
   const brevi = parti.filter(x => rcBreve(x)).length;
   const conti = parti.some(x => /=\s*\d/.test(x) || /part\.\s*\d/i.test(x));
   if (!(parti.length >= 2 && (brevi || conti)) && !(parti.length === 1 && conti && /×/.test(t))) return null;
-  const righe = [], avvisi = [], zone = {};
+  const lette = [], avvisi = [], zone = {}, fuoriProsa = [];
   let metri = 0;
   parti.forEach(x => {
-    const e = rcBreve(x) || rcSerie(x);
-    if (!e){ righe.push({testo: x, avvisi: ["questo pezzo non ha metri: lo lascio così, aggiungilo a mano se serve"]}); return; }
-    e.righe.forEach((y, i) => {
-      righe.push({testo: rcRiga(y), avvisi: i ? [] : e.avvisi});
-      zone[y.z] = (zone[y.z] || 0) + rcMetri(y);
-    });
+    const e = rcBreve(x) || rcBlocco(x) || rcSerie(x);
+    if (!e){
+      if (prosa) fuoriProsa.push(rcRipulisci(x));
+      else lette.push({testo: x, avvisi: ["questo pezzo non ha metri: lo lascio così, aggiungilo a mano se serve"]});
+      return;
+    }
+    e.righe.forEach((y, i) => lette.push({y: y, avvisi: i ? [] : e.avvisi}));
     metri += e.metri;
   });
+  const somma = () => { Object.keys(zone).forEach(k => delete zone[k]); lette.forEach(x => { if (x.y) zone[x.y.z] = (zone[x.y.z] || 0) + rcMetri(x.y); }); };
+  somma();
+  // la riga della tabella dice le zone: una serie con la zona indovinata (nessuna scritta) passa dove il documento la conta
+  if (dichZone && dich === metri){
+    lette.forEach(x => {
+      if (!x.y || !x.y.ind) return;
+      const mm = rcMetri(x.y), da = x.y.z;
+      if ((zone[da] || 0) - dichZone[da] < mm) return;
+      const a = Object.keys(dichZone).find(k => k !== da && dichZone[k] - (zone[k] || 0) >= mm);
+      if (!a) return;
+      x.y.z = a; x.avvisi = (x.avvisi || []).filter(v => v.indexOf("non scrive la zona") < 0); somma();
+    });
+  }
+  const righe = lette.map(x => x.y ? {testo: rcRiga(x.y), avvisi: x.avvisi} : x);
   if (dich !== null && dich !== metri) avvisi.push("la riga del documento dice " + fmt(dich) + " m, le serie lette ne fanno " + fmt(metri));
   else if (dichZone){
     const diverse = Object.keys(dichZone).filter(k => (zone[k] || 0) !== dichZone[k]);
@@ -4148,8 +4430,9 @@ function leggiCompatta(rigaIn){
   // la riga della tabella conferma le zone: gli avvisi sulla zona non scritta non servono più
   if (dichZone && dich === metri && !avvisi.length)
     righe.forEach(x => { if (x.avvisi) x.avvisi = x.avvisi.filter(a => a.indexOf("non scrive la zona") < 0); });
+  if (prosa && fuoriProsa.length) avvisi.push("riga scritta a frasi: lasciate fuori le frasi senza metri («" + fuoriProsa.join(" · ").slice(0, 140) + "…»)");
   if (righe.length && avvisi.length) righe[0].avvisi = (righe[0].avvisi || []).concat(avvisi);
-  return {righe: righe, metri: metri, zone: zone};
+  return {righe: righe, metri: metri, zone: zone, giorno: giorno, dich: dich};
 }
 
 // le righe del testo, con quelle compatte già scomposte
@@ -4158,7 +4441,7 @@ function espandiCompatte(record){
   record.forEach(rec => {
     const c = !rec.celle && leggiCompatta(rec.testo);
     if (!c){ out.push(rec); return; }
-    c.righe.forEach(x => out.push({testo: x.testo, celle: null, avvisi: x.avvisi || [], compatta: true}));
+    c.righe.forEach(x => out.push({testo: x.testo, celle: null, avvisi: x.avvisi || [], compatta: true, giorno: c.giorno}));
   });
   return out;
 }
